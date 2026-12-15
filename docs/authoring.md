@@ -103,6 +103,10 @@ prints in the Library of Congress are ideal), landscape, at least 1400 px wide. 
 1000 x 600, cropped to fill. The spots go in three rows (top, middle, bottom) unless you place
 them with `spots`; place them by hand if the automatic places cover something important.
 
+The board also pins a postcard of each place: a 480 x 320 crop of the same map photograph in
+`assets/thumbs/` with the same file name, for example
+`python3 -c "from PIL import Image, ImageOps; ImageOps.fit(Image.open('pictures/maps/c5-1-sanfrancisco.jpg'), (480, 320)).save('assets/thumbs/c5-1-sanfrancisco.jpg', quality=82)"`.
+
 ## Checking your work
 
 1. `node tools/check.mjs N` checks chapter N: ten pictures per stage, files present, finales,

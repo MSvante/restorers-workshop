@@ -3,7 +3,8 @@
 //   node tools/shot.mjs OUT_DIR URL [URL ...]      (env WAIT=ms per page, default 2500)
 // Use the dev page, e.g.  http://localhost:5000/?dev&play=<puzzle id>   (opens that puzzle)
 //                         http://localhost:5000/?dev&stage=5-2          (shows that map)
-// Saves OUT_DIR/1.png, 2.png, ... and prints any page errors.
+// Saves OUT_DIR/1.png, 2.png, ... and prints any page errors. Env WIDTH/HEIGHT set the
+// viewport (default 1280 x 900; try WIDTH=390 HEIGHT=844 for a phone).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,7 +33,7 @@ ws.addEventListener('message', e => {
 });
 const send = (method, params) => new Promise(r => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 await send('Runtime.enable'); await send('Log.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setDeviceMetricsOverride', { width: Number(process.env.WIDTH || 1280), height: Number(process.env.HEIGHT || 900), deviceScaleFactor: 1, mobile: Number(process.env.WIDTH || 1280) < 700 });
 fs.mkdirSync(out, { recursive: true });
 let i = 0;
 for (const url of urls) {

@@ -2,25 +2,65 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a1d13">
 <title>The Restorer's Workshop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+<header id="ledge">
+  <h1>The Restorer's Workshop</h1>
+  <p id="progress"></p>
+  <div id="purse">
+    <span class="tok hint" title="Hints"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><b id="nhints">0</b><span class="sr"> hints</span></span>
+    <span class="tok free" title="Free puzzles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/></svg><b id="ntokens">0</b><span class="sr"> free puzzles</span></span>
+    <button id="toscraps" type="button" class="tok scraps" title="The scraps of canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7-1 1 6-6 2zM13 4l7 2-2 7-5-2zM5 14l6-1 2 7-7 0z"/></svg><b id="nscraps">0/7</b></button>
+  </div>
+  <button id="gohere" type="button"></button>
+</header>
+
 <main id="hub">
-  <header>
-    <h1>The Restorer's Workshop</h1>
-    <p id="progress"></p>
-  </header>
-  <nav id="chapters" aria-label="Chapters"></nav>
-  <nav id="stages" aria-label="Places in this chapter"></nav>
-  <div id="mapwrap"><section id="map" aria-label="Map"></section></div>
-  <section id="tools" aria-label="Hints and free puzzles"></section>
-  <h2 id="journalhead">Her notebook</h2>
-  <section id="journal"></section>
-  <footer><button id="reset" type="button">Start over</button></footer>
+  <div id="wall">
+    <div id="board">
+      <div id="journey" aria-label="Agnes's route, pinned on the wall"></div>
+    </div>
+    <aside id="corner" aria-label="The corner of the board">
+      <div id="scrapsheet" class="paper" role="button" tabindex="0" aria-label="The scraps of canvas: look closer">
+        <div class="pinhead"></div>
+        <h2>The scraps</h2>
+        <div id="scraps"></div>
+        <p id="scrapnote"></p>
+      </div>
+      <div id="tools" class="paper index"></div>
+      <div id="bench"></div>
+      <button id="reset" type="button">Start over</button>
+    </aside>
+  </div>
 </main>
+
+<section id="place" hidden aria-label="A place on the route">
+  <div id="placein">
+    <div id="placebar">
+      <button id="toboard" type="button">&lsaquo; <span>The board</span></button>
+      <div id="placetitle"><small id="placech"></small><h2 id="placename"></h2></div>
+    </div>
+    <div id="photo">
+      <div id="mapwrap"><section id="map" aria-label="Map"></section></div>
+      <p id="maphelp"></p>
+    </div>
+    <div id="below">
+      <section id="notebook" class="paper lined">
+        <h3 id="journalhead">Her notebook</h3>
+        <div id="journal"></div>
+      </section>
+      <section id="pocket"></section>
+    </div>
+  </div>
+</section>
 
 <main id="play" hidden>
   <div id="bar">
@@ -50,7 +90,24 @@
   </div>
 </div>
 
+<div id="letterbox" aria-hidden="true"><div class="flap"></div><span>LETTERS</span></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<button id="zoom" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M7 10h6"/><path class="plus" d="M10 7v6"/></svg><span></span></button>
+
+<div id="clue" hidden>
+  <div id="cluein" role="dialog" aria-modal="true" aria-labelledby="cluetitle">
+    <div id="cluepic"></div>
+    <div id="cluetext">
+      <h2 id="cluetitle"></h2>
+      <p id="cluetag"></p>
+      <div id="cluebody"></div>
+      <div id="cluebuttons"><button id="clueclose" type="button">Pin it back up</button></div>
+    </div>
+  </div>
+</div>
+
 <script src="js/art.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/puzzles.js"></script>
 <script src="js/story.js"></script>
 <script src="js/content.js"></script>
@@ -62,6 +119,8 @@
 <script src="js/chapters/ch6.js"></script>
 <script src="js/chapters/ch7.js"></script>
 <script src="js/maps.js"></script>
+<script src="js/mapdata.js"></script>
+<script src="js/sheets.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
