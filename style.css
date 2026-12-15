@@ -30,7 +30,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 #progress { margin: 0; color: var(--dim); }
 /* Chapter tabs and map. Spots are positioned in % of the map, so it scales as one piece. */
 #chapters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-#chapters button.current { border-color: var(--gold); color: var(--gold); }
+#chapters button.current, #stages button.current { border-color: var(--gold); color: var(--gold); }
+#stages { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+#stages button { font-size: 0.88rem; padding: 5px 11px; background: #2a1e15; }
 #mapwrap { overflow-x: auto; border: 6px solid #4a3524; border-radius: 4px; background: #14100d; }
 #map { position: relative; min-width: 680px; aspect-ratio: 5 / 3; }
 #map svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

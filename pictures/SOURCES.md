@@ -68,3 +68,7 @@ Map backdrops in `pictures/maps/` (not embedded; loaded as ordinary images), fro
 The Skagen photo is CC BY-SA 4.0 and needs this credit wherever the game is shared.
 
 To add one: put a .jpg here, run `python3 tools/embed.py`, and list it in `js/art.js`.
+
+## Chapters 1 to 7, stages 2 to 5
+
+Each chapter lists its own pictures and maps in `pictures/cN/SOURCES.md`.

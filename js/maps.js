@@ -1,7 +1,5 @@
-// One map per chapter: an SVG backdrop (1000 x 600), drawn by hand for the workshop and a
-// real picture of the place for the others, plus the
-// position of every picture on it. `route: true` draws a dotted path between the
-// spots in play order. To add a chapter: add an entry here and a name in story.js.
+// One map per stage: an SVG backdrop (1000 x 600), drawn by hand for the workshop and a real
+// picture of the place for the others, plus the position of every picture on it.
 (function () {
   'use strict';
 
@@ -44,31 +42,40 @@
     '<rect x="150" y="470" width="70" height="10" fill="#5a4230"/><line x1="160" y1="480" x2="150" y2="560" stroke="#4a3524" stroke-width="7"/><line x1="210" y1="480" x2="220" y2="560" stroke="#4a3524" stroke-width="7"/>' +
     '</svg>';
 
-  // Chapters 2 to 4 use a real picture of the place (see pictures/SOURCES.md), cropped to fill
-  // the map and dimmed a little so the spots and their labels stay readable.
+  // The other stages use a real picture of the place (see pictures/maps/SOURCES.md), cropped
+  // to fill the map and dimmed a little so the spots and their labels stay readable.
   function photo(file) {
     return '<svg viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
       '<image href="pictures/maps/' + file + '" width="1000" height="600" preserveAspectRatio="xMidYMid slice"/>' +
       '<rect width="1000" height="600" fill="rgba(20,16,13,0.22)"/></svg>';
   }
-  const skagen = photo('skagen.jpg'), paris = photo('paris.jpg'), edo = photo('edo.jpg');
 
+  // Where the ten spots go when a stage does not place them itself: three rows, the finale
+  // (the last picture) top middle, nudged a little per stage so the maps do not all match.
+  const SLOTS = [[110, 300], [370, 300], [630, 300], [890, 300], [230, 480], [500, 480], [770, 480], [230, 110], [770, 110], [500, 110]];
+  function autoSpots(stage) {
+    const r = window.Art.rng(stage.global * 977 + 13), spots = {};
+    const list = stage.puzzles;
+    list.forEach(function (p, i) {
+      const s = p.finale ? SLOTS[9] : SLOTS[i % 9];
+      spots[p.id] = [Math.round(s[0] + (r() - 0.5) * 60), Math.round(s[1] + (r() - 0.5) * 40)];
+    });
+    return spots;
+  }
+
+  // Maps.get(stage): { svg, spots } for a stage from Story.stages. stage.map is 'workshop' for
+  // the drawn workshop, or a file in pictures/maps/. stage.spots ({ id: [x, y] } in the map's
+  // 1000 x 600 space) places some or all spots by hand.
+  const cache = {};
   window.Maps = {
-    1: {
-      svg: workshop, route: false,
-      spots: { wave: [130, 170], apples: [370, 215], grandejatte: [700, 285], paris: [882, 130], portrait: [330, 372], train: [860, 440], bedroom: [560, 320], chariot: [100, 480] }
-    },
-    2: {
-      svg: skagen, route: false,
-      spots: { skagen: [548, 400], blueroom: [470, 268], hurra: [640, 222], pynten: [330, 262], dust: [190, 420], bonfire: [800, 122], horns: [330, 510], cauldron: [70, 520] }
-    },
-    3: {
-      svg: paris, route: false,
-      spots: { twosisters: [560, 470], lilies: [880, 500], wheat: [720, 250], millinery: [480, 280], bath: [330, 480], rowers: [150, 470], toilette: [620, 130], moulin: [205, 215] }
-    },
-    4: {
-      svg: edo, route: false,
-      spots: { shower: [500, 455], plum: [150, 430], kajikazawa: [860, 500], kanbara: [330, 250], ejiri: [610, 300], fireworks: [700, 520], cat: [900, 250], oniji: [462, 175] }
+    get: function (stage) {
+      if (!cache[stage.key]) {
+        cache[stage.key] = {
+          svg: stage.map === 'workshop' ? workshop : photo(stage.map),
+          spots: Object.assign(autoSpots(stage), stage.spots || {})
+        };
+      }
+      return cache[stage.key];
     }
   };
 })();

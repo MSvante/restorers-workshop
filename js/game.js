@@ -1,38 +1,41 @@
 // Workshop hub, puzzle runner, progress and rewards.
 (function () {
   'use strict';
-  const S = window.Story, Art = window.Art, Puzzles = window.Puzzles;
+  const S = window.Story.build(), Art = window.Art, Puzzles = window.Puzzles;
   // Development: open the page with ?dev for every chapter and finale open, and hints and free
   // puzzles that never run out. It keeps its own save, so a real game is not touched.
   const DEV = /[?&]dev\b/.test(location.search);
   const KEY = DEV ? 'restorers-workshop-dev' : 'restorers-workshop-v1';
   const START_HINTS = 3, TIMED_PRIZE = 3;
   const $ = function (id) { return document.getElementById(id); };
+  const STAGE = {};    // stage key -> stage
+  S.stages.forEach(function (st) { STAGE[st.key] = st; });
 
   let state = load();
   let cur = null;      // the puzzle being played
-  let view = null;     // chapter shown on the map; null = follow progress
+  let view = null;     // key of the stage shown on the map; null = follow progress
 
-  // Each chapter: every ordinary picture is open from the start. Two of them are picked at
+  // Each stage: every ordinary picture is open from the start. Two of them are picked at
   // random for every new game:
-  //   keys[c]  hides what unlocks the chapter's finale;
-  //   timed[c] is the one picture with a time to beat, worth free-puzzle tokens.
-  // Restoring the finale opens the next chapter.
-  function pick(c) {
-    const pool = S.puzzles.filter(function (p) { return p.chapter === Number(c) && !p.finale; });
-    return pool[Math.floor(Math.random() * pool.length)].id;
+  //   keys[stage]  hides what unlocks the stage's finale;
+  //   timed[stage] is the one picture with a time to beat, worth free-puzzle tokens.
+  // Restoring the finale opens the next stage; the last stage's finale opens the next chapter.
+  function pick(key) {
+    const pool = S.puzzles.filter(function (p) { return p.stage === key && !p.finale; });
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null;
   }
+  function nextStage(key) { return S.stages[STAGE[key].global + 1] || null; }
   // solved[id] = seconds taken, or SKIPPED when a free-puzzle token was spent on it.
   // got[id] = its story rewards (key, fragment, next chapter) have been handed out.
   const SKIPPED = -1;
   function fresh() {
     const keys = {}, timed = {};
-    Object.keys(S.chapters).forEach(function (c) { keys[c] = pick(c); timed[c] = pick(c); });
-    return { solved: {}, hints: START_HINTS, tokens: 0, fragments: 0, intro: false, keys: keys, timed: timed, timedWon: {}, timedTried: {}, got: {}, unlocked: { 1: true }, finaleOpen: {}, progress: {} };
+    S.stages.forEach(function (st) { keys[st.key] = pick(st.key); timed[st.key] = pick(st.key); });
+    return { solved: {}, hints: START_HINTS, tokens: 0, fragments: 0, intro: false, keys: keys, timed: timed, timedWon: {}, timedTried: {}, got: {}, unlocked: { '1-1': true }, finaleOpen: {}, progress: {} };
   }
   function dev(st) {
     if (!DEV) return st;
-    Object.keys(S.chapters).forEach(function (c) { st.unlocked[c] = true; st.finaleOpen[c] = true; });
+    S.stages.forEach(function (s) { st.unlocked[s.key] = true; st.finaleOpen[s.key] = true; });
     st.hints = 99; st.tokens = 99; st.intro = true;
     return st;
   }
@@ -41,25 +44,29 @@
     try {
       const j = JSON.parse(localStorage.getItem(KEY));
       if (j && j.solved) {
+        // saves from before stages: chapter n's picks and locks belong to its first stage now
+        ['keys', 'timed', 'timedWon', 'timedTried', 'unlocked', 'finaleOpen'].forEach(function (f) {
+          const o = j[f] || {};
+          Object.keys(o).forEach(function (k) { if (/^\d+$/.test(k)) { o[k + '-1'] = o[k]; delete o[k]; } });
+        });
         const st = Object.assign(fresh(), j);
+        st.keys = Object.assign(fresh().keys, j.keys);
+        st.timed = Object.assign(fresh().timed, j.timed);
         // bring older saves in line with the current rules without losing progress
         S.puzzles.forEach(function (p) {
-          if (p.finale && st.keys[p.chapter] === p.id) st.keys[p.chapter] = pick(p.chapter);
+          if (p.finale && st.keys[p.stage] === p.id) st.keys[p.stage] = pick(p.stage);
           if (st.solved[p.id] == null) return;
-          st.unlocked[p.chapter] = true;
+          st.unlocked[p.stage] = true;
           st.got[p.id] = true;
-          if (p.finale) { st.finaleOpen[p.chapter] = true; if (S.chapters[p.chapter + 1]) st.unlocked[p.chapter + 1] = true; }
+          const next = nextStage(p.stage);
+          if (p.finale) { st.finaleOpen[p.stage] = true; if (next) st.unlocked[next.key] = true; }
         });
-        Object.keys(S.chapters).forEach(function (c) { // chapters added since this save was made
-          if (!st.keys[c]) st.keys[c] = pick(c);
-          if (!st.timed[c]) st.timed[c] = pick(c);
-        });
-        Object.keys(st.keys).forEach(function (c) { if (st.solved[st.keys[c]] != null) st.finaleOpen[c] = true; });
+        Object.keys(st.keys).forEach(function (k) { if (st.solved[st.keys[k]] != null) st.finaleOpen[k] = true; });
         if (j.hints == null) st.hints = Math.max(START_HINTS, j.loupe || 0); // saves from when hints were a found tool
         delete st.loupe; delete st.hasLoupe; delete st.hasLamp;
         return st;
       }
-    } catch (e) { /* storage unavailable: play without saving */ }
+    } catch (e) { window.saveError = String(e && e.stack); /* storage unavailable: play without saving */ }
     return fresh();
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
@@ -67,7 +74,7 @@
   function done(p) { return state.solved[p.id] != null; }
   function took(p) { return state.solved[p.id] === SKIPPED ? 'Skipped with a free puzzle.' : 'Restored in ' + clock(state.solved[p.id]) + '.'; }
   // the time prize is one try: it is used up the moment the picture is first opened
-  function isTimed(p) { return state.timed[p.chapter] === p.id && !state.timedWon[p.chapter] && !state.timedTried[p.chapter]; }
+  function isTimed(p) { return state.timed[p.stage] === p.id && !state.timedWon[p.stage] && !state.timedTried[p.stage]; }
   function clock(sec) {
     const s = Math.floor(sec);
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -79,11 +86,15 @@
     return e;
   }
   // The finished picture shown on the map and the story card.
-  function cover(p) { return p.cover || p.stages[p.stages.length - 1].scene; }
+  function cover(p) { return p.cover || (p.file ? p.id : p.stages[p.stages.length - 1].scene); }
   // The only thing shown about a picture before it is restored.
   function kind(p) {
-    const names = { swap: 'Mosaic Drift', rings: 'Clockwork Halo', jigsaw: 'Palimpsest', loom: 'The Loom', lens: 'Looking Glass', windows: 'Wandering Windows', trays: 'Five Trays', seven: 'Seven' };
-    return p.stages.map(function (st) { return names[st.type]; }).join(', then ');
+    return p.stages.map(function (st) { return S.typeName(st.type); }).join(', then ');
+  }
+  // A picture drawn into `box` once its file has loaded (at once if it already has).
+  function paintInto(box, scene, height) {
+    if (Art.loaded(scene)) { box.appendChild(Art.render(scene, height)); return; }
+    Art.load(scene).then(function () { box.replaceChildren(Art.render(scene, height)); }, function () { /* leave it blank */ });
   }
 
   // ---- Hub -------------------------------------------------------------------
@@ -93,35 +104,45 @@
     document.documentElement.style.setProperty('--light', String(restored / S.puzzles.length));
     $('progress').textContent = restored + ' of ' + S.puzzles.length + ' pictures restored' + (DEV ? ' · DEV MODE' : '');
 
-    if (view == null || !chapterOpen(view)) view = currentChapter();
+    if (view == null || !stageOpen(view)) view = currentStage();
+    const stage = STAGE[view];
     const tabs = $('chapters');
     tabs.replaceChildren();
     Object.keys(S.chapters).forEach(function (key) {
-      const ch = Number(key), open = chapterOpen(ch);
+      const ch = Number(key), stages = S.stages.filter(function (st) { return st.chapter === ch; });
+      const open = stages.some(function (st) { return stageOpen(st.key); });
       // a chapter's name stays hidden until the way there has been found
-      const t = el('button', ch === view ? 'current' : '', open ? S.chapters[ch] : 'Chapter ' + ch);
+      const t = el('button', ch === stage.chapter ? 'current' : '', open ? S.chapters[ch] : 'Chapter ' + ch);
       t.type = 'button';
       t.disabled = !open;
-      t.addEventListener('click', function () { view = ch; renderHub(); });
+      t.addEventListener('click', function () {
+        const busy = stages.filter(function (st) { return stageOpen(st.key); });
+        view = busy[busy.length - 1].key;
+        renderHub();
+      });
       tabs.appendChild(t);
     });
+    const stabs = $('stages');
+    stabs.replaceChildren();
+    S.stages.filter(function (st) { return st.chapter === stage.chapter; }).forEach(function (st) {
+      const open = stageOpen(st.key);
+      const t = el('button', st.key === view ? 'current' : '', open ? st.name : 'Stage ' + (st.index + 1));
+      t.type = 'button';
+      t.disabled = !open;
+      t.addEventListener('click', function () { view = st.key; renderHub(); });
+      stabs.appendChild(t);
+    });
 
-    const m = window.Maps[view], map = $('map');
-    const here = S.puzzles.filter(function (p) { return p.chapter === view; });
-    let route = '';
-    if (m.route) {
-      const pts = here.map(function (p) { return m.spots[p.id].join(','); }).join(' ');
-      route = '<polyline points="' + pts + '" fill="none" stroke="#3a2a1e" stroke-width="4" stroke-dasharray="3 12" stroke-linecap="round"/>';
-    }
-    map.innerHTML = m.svg.replace('</svg>', route + '</svg>');
-    here.forEach(function (p) {
-      map.appendChild(spot(p, m.spots[p.id], done(p), !p.finale || !!state.finaleOpen[p.chapter]));
+    const m = window.Maps.get(stage), map = $('map');
+    map.innerHTML = m.svg;
+    stage.puzzles.forEach(function (p) {
+      map.appendChild(spot(p, m.spots[p.id], done(p), !p.finale || !!state.finaleOpen[p.stage]));
     });
 
     const tools = $('tools');
     tools.replaceChildren();
     tools.appendChild(el('div', 'tool', 'Hints: ' + state.hints + '. Press Hint during a puzzle; what it does there is written under the title. You earn one for every picture you restore.'));
-    tools.appendChild(el('div', 'tool', 'Free puzzles: ' + state.tokens + '. Spend one to skip a puzzle. Earn one by restoring a finale, and ' + TIMED_PRIZE + ' by beating the time on the one picture in each chapter that shows a time to beat. You get one try at it.'));
+    tools.appendChild(el('div', 'tool', 'Free puzzles: ' + state.tokens + '. Spend one to skip a puzzle. Earn one by restoring a finale, and ' + TIMED_PRIZE + ' by beating the time on the one picture in each place that shows a time to beat. You get one try at it.'));
     tools.appendChild(el('div', 'tool' + (state.fragments ? '' : ' missing'),
       state.fragments ? 'Fragments: ' + state.fragments + ' of 7. They fit nowhere yet.' : 'A tray for leftover pieces. Empty.'));
 
@@ -133,27 +154,27 @@
       tools.appendChild(t);
     });
 
+    $('journalhead').textContent = 'Her notebook: ' + stage.name;
     const journal = $('journal');
     journal.replaceChildren();
-    S.puzzles.forEach(function (p) {
+    stage.puzzles.forEach(function (p) {
       if (state.solved[p.id] == null) return;
       const item = el('article');
       item.appendChild(el('h3', '', p.title));
       item.appendChild(el('p', '', p.memory));
       journal.appendChild(item);
     });
-    if (!journal.children.length) journal.appendChild(el('p', 'empty', 'Her notebook is blank. Restore a picture to fill it.'));
+    if (!journal.children.length) journal.appendChild(el('p', 'empty', 'These pages are blank. Restore a picture here to fill them.'));
   }
 
-  // Every picture in an open chapter can be played, in any order.
-  function chapterOpen(ch) { return !!state.unlocked[ch]; }
-  // The newest open chapter that still has work in it, else the newest open one.
-  function currentChapter() {
-    const open = Object.keys(S.chapters).map(Number).filter(chapterOpen);
-    const busy = open.filter(function (ch) {
-      return S.puzzles.some(function (p) { return p.chapter === ch && state.solved[p.id] == null; });
-    });
-    return Math.max.apply(null, busy.length ? busy : open);
+  // Every picture in an open stage can be played, in any order.
+  function stageOpen(key) { return !!state.unlocked[key]; }
+  // The newest open stage that still has work in it, else the newest open one.
+  function currentStage() {
+    const open = S.stages.filter(function (st) { return stageOpen(st.key); });
+    const busy = open.filter(function (st) { return st.puzzles.some(function (p) { return state.solved[p.id] == null; }); });
+    const list = busy.length ? busy : open;
+    return list[list.length - 1].key;
   }
 
   // A place on the map. Before the picture is restored it shows only the puzzle type;
@@ -165,7 +186,7 @@
     f.style.left = at[0] / 10 + '%';
     f.style.top = at[1] / 6 + '%';
     const pic = el('span', 'pic');
-    if (solved) pic.appendChild(Art.render(cover(p), 128));
+    if (solved) paintInto(pic, cover(p), 128);
     f.appendChild(pic);
     f.appendChild(el('span', 'label', solved ? p.title : kind(p)));
     if (isTimed(p)) f.appendChild(el('span', 'label clock', 'One try: beat ' + clock(p.par) + ' for ' + TIMED_PRIZE + ' free puzzles'));
@@ -182,7 +203,7 @@
   function showCard(p, lines, replay) {
     const pic = $('cardpic');
     pic.replaceChildren();
-    if (p) pic.appendChild(Art.render(cover(p), 300));
+    if (p) paintInto(pic, cover(p), 300);
     $('cardtitle').textContent = p ? p.title : S.title;
     $('cardtag').textContent = p ? p.tag : '';
     const body = $('cardbody');
@@ -191,7 +212,7 @@
     lines.forEach(function (t) { body.appendChild(el('p', 'reward', t)); });
     $('cardagain').hidden = !replay;
     $('cardagain').onclick = function () { $('card').hidden = true; start(p); };
-    $('cardok').textContent = p ? 'Back to the workshop' : 'Open the workshop';
+    $('cardok').textContent = p ? 'Back to the map' : 'Open the workshop';
     $('card').hidden = false;
   }
 
@@ -200,14 +221,24 @@
   const cv = $('cv'), ctx = cv.getContext('2d');
   let W = 1, H = 1;
 
+  let starting = null;
   function start(p) {
+    const scenes = p.stages.map(function (st) { return st.scene; });
+    if (!scenes.every(Art.loaded)) {
+      starting = p;
+      $('progress').textContent = 'Fetching the picture…';
+      Art.load(scenes).then(function () { if (starting === p) { starting = null; renderHub(); start(p); } },
+        function (err) { starting = null; $('progress').textContent = err.message; });
+      return;
+    }
+    starting = null;
     // a finale left half-way resumes at the stage it had reached, with its clock
     const kept = state.progress[p.id] || { stage: 0, secs: 0 };
     if (kept.stage >= p.stages.length) kept.stage = 0;
     const timed = isTimed(p);
     if (timed) {
       if (!window.confirm('This picture has a time to beat: ' + clock(p.par) + ' wins ' + TIMED_PRIZE + ' free puzzles.\n\nYou get one try. The clock starts now, and the chance is gone if you leave or run over.\n\nStart?')) return;
-      state.timedTried[p.chapter] = true;
+      state.timedTried[p.stage] = true;
       save();
     }
     cur = { p: p, timed: timed, skipped: !!kept.skipped, stage: Math.min(kept.stage, p.stages.length - 1), t0: performance.now() - kept.secs * 1000, puzzle: null, img: null, finishing: false };
@@ -236,7 +267,7 @@
     if (cur.chain[i]) return cur.chain[i];
     const st = cur.p.stages[i], next = cur.p.stages[i + 1];
     const img = st.feeds && next ? build(i + 1).puzzle.snapshot() : picture(st);
-    cur.chain[i] = { img: img, puzzle: Puzzles[st.type](st.cfg, img) };
+    cur.chain[i] = { img: img, puzzle: Puzzles[st.type](S.cfgFor(st, img), img) };
     return cur.chain[i];
   }
 
@@ -310,17 +341,17 @@
     const lines = [!skipped ? 'Restored in ' + clock(secs) + '.' : p.stages.length > 1 ? 'A free puzzle carried a stage of this one, so it counts as skipped. Restore every stage by hand later to earn its rewards.' : 'Skipped with a free puzzle. You can still restore it by hand later.'];
     if (skipped) { if (before == null) state.solved[p.id] = SKIPPED; }
     else state.solved[p.id] = before == null || before === SKIPPED ? secs : Math.min(secs, before);
-    if (!state.got[p.id]) { // what the story hands out, however the picture got done
+    if (!state.got[p.id] && p.stage) { // what the story hands out, however the picture got done
       state.got[p.id] = true;
-      const next = p.chapter + 1;
-      if (state.keys[p.chapter] === p.id && !state.finaleOpen[p.chapter]) {
-        state.finaleOpen[p.chapter] = true;
-        lines.push(S.keys[p.chapter]);
+      const next = nextStage(p.stage);
+      if (state.keys[p.stage] === p.id && !state.finaleOpen[p.stage]) {
+        state.finaleOpen[p.stage] = true;
+        lines.push(S.keys[p.stage]);
       }
-      if (p.finale && S.chapters[next] && !state.unlocked[next]) {
-        state.unlocked[next] = true;
-        view = next; // the map moves to the new chapter
-        lines.push(S.chapters[next] + ' is open.');
+      if (p.finale && next && !state.unlocked[next.key]) {
+        state.unlocked[next.key] = true;
+        view = next.key; // the map moves to the new place
+        lines.push(next.chapter !== STAGE[p.stage].chapter ? S.chapters[next.chapter] + ' is open.' : next.name + ' is open.');
       }
       if (p.reward === 'fragment') { state.fragments++; lines.push('Kept: fragment ' + state.fragments + ' of 7.'); }
     }
@@ -331,7 +362,7 @@
     }
     if (!skipped && cur.timed) {
       if (secs <= p.par) {
-        state.timedWon[p.chapter] = true;
+        state.timedWon[p.stage] = true;
         state.tokens += TIMED_PRIZE;
         lines.push('You beat ' + clock(p.par) + ': +' + TIMED_PRIZE + ' free puzzles.');
       } else lines.push('The time to beat was ' + clock(p.par) + ', so the ' + TIMED_PRIZE + ' free puzzles are gone.');
@@ -398,8 +429,15 @@
     showCard(null, [], false);
   });
 
-  Art.ready.then(function () {
-    renderHub();
-    if (!state.intro) showCard(null, [], false);
-  }, function (err) { $('progress').textContent = err.message; });
+  renderHub();
+  if (!state.intro) showCard(null, [], false);
+  // Development: ?dev&stage=<key> shows that stage's map; ?dev&play=<id> opens that puzzle at
+  // once (for screenshots and checks).
+  const at = DEV && /[?&]stage=([^&]+)/.exec(location.search);
+  if (at && STAGE[at[1]]) { view = at[1]; $('card').hidden = true; renderHub(); }
+  const direct = DEV && /[?&]play=([^&]+)/.exec(location.search);
+  if (direct) {
+    const p = S.puzzles.concat(S.bench || []).find(function (q) { return q.id === decodeURIComponent(direct[1]); });
+    if (p) { $('card').hidden = true; start(p); }
+  }
 })();
