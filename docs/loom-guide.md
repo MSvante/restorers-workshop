@@ -2,7 +2,7 @@
 
 In The Loom you push a whole row sideways or a whole column up or down, and what leaves one
 edge comes back in at the other. This method was run in a simulation on every grid size in
-the game (300 random scrambles each) and solved all of them.
+the game, 3 to 7 tiles wide (300 random scrambles each), and solved all of them.
 
 ## The idea
 
@@ -66,13 +66,23 @@ column. Everything else ends where it was.
 
 ## The ending: two tiles swapped
 
-About half the time, everything is right except the last two tiles, which are swapped. The
-trick cannot fix this by itself. What to do depends on the width.
+About half the time, everything is right except the last two tiles of the bottom row, which
+have swapped places. The trick cannot fix this by itself. What to do depends on the width.
 
-- **4 or 6 tiles wide:** push the bottom row one step right, then do part 2 again from the
-  left.
-- **5 tiles wide:** push the last column down one step, then do part 1 and part 2 again.
-  Only a few tiles have moved, so it goes quickly.
+- **4 or 6 tiles wide:** push the bottom row one step right. Then do the 7-push trick again,
+  starting from the **leftmost** place. Do not push the row back first: the leftmost tile is
+  wrong now too, and that is what makes it work.
+- **3 tiles wide:** push the bottom row one step left. Now the middle tile is right and the two
+  outer ones are swapped. Then do these 9 pushes:
+  1. Left column **down** one
+  2. Bottom row **right** one
+  3. Left column **down** one
+  4. Bottom row **left** one
+  5. Steps 1 to 4 once more
+  6. Left column **down** one
+- **5 or 7 tiles wide:** push the last column down one step, then do part 1 and part 2 again.
+  Only a few tiles have moved, so it goes quickly. On a grid 5 wide and 3 or 5 tall this ending
+  never happens.
 
 ## When you are lost
 
